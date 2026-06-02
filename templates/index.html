@@ -1,0 +1,1276 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>智能出行助手 - AI Travel Assistant</title>
+    <!-- 天地图 API 不需要额外的 CSS -->
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary-color: #07c160;
+            --secondary-color: #06ad56;
+            --bg-color: #ededed;
+            --chat-bg: #ededed;
+            --header-bg: #f7f7f7;
+            --text-color: #191919;
+            --text-secondary: #888;
+            --border-color: #d9d9d9;
+            --input-bg: #ffffff;
+            --hover-color: #e6e6e6;
+            --user-bubble: #95ec69;
+            --assistant-bubble: #ffffff;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: var(--bg-color);
+            color: var(--text-color);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        /* 头部 */
+        .header {
+            background: var(--header-bg);
+            padding: 1rem 2rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .header h1 {
+            font-size: 1.2rem;
+            font-weight: 600;
+            color: var(--text-color);
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 0.5rem;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .city-select {
+            padding: 0.4rem 0.6rem;
+            border: 1px solid var(--border-color);
+            border-radius: 0.375rem;
+            background: var(--input-bg);
+            font-size: 0.875rem;
+            color: var(--text-color);
+            cursor: pointer;
+        }
+
+        .main-layout {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        .chat-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            overflow: hidden;
+        }
+
+        .map-panel {
+            width: 22rem;
+            border-left: 1px solid var(--border-color);
+            background: var(--input-bg);
+            display: none;
+            flex-direction: column;
+        }
+
+        .map-panel.visible {
+            display: flex;
+        }
+
+        .map-header {
+            padding: 0.625rem 0.875rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+
+        .map-header button {
+            background: none;
+            border: none;
+            font-size: 1.125rem;
+            cursor: pointer;
+            color: var(--text-secondary);
+        }
+
+        #routeMap {
+            flex: 1;
+            min-height: 12rem;
+        }
+
+        .map-info {
+            padding: 0.5rem 0.875rem;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            border-top: 1px solid var(--border-color);
+            line-height: 1.5;
+        }
+
+        .favorites-drawer {
+            position: fixed;
+            top: 0;
+            right: -20rem;
+            width: 20rem;
+            height: 100vh;
+            background: var(--input-bg);
+            border-left: 1px solid var(--border-color);
+            box-shadow: -4px 0 16px rgba(0,0,0,0.08);
+            transition: right 0.3s ease;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .favorites-drawer.open {
+            right: 0;
+        }
+
+        .drawer-header {
+            padding: 1rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .drawer-header h3 {
+            font-size: 1rem;
+        }
+
+        .favorites-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 0.75rem;
+        }
+
+        .favorite-item {
+            padding: 0.75rem;
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            margin-bottom: 0.5rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .favorite-item:hover {
+            background: var(--hover-color);
+        }
+
+        .favorite-item .fav-name {
+            font-weight: 600;
+            font-size: 0.875rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .favorite-item .fav-route {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        .favorite-item .fav-actions {
+            margin-top: 0.5rem;
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .favorite-item .fav-actions button {
+            font-size: 0.75rem;
+            padding: 0.25rem 0.5rem;
+            border: 1px solid var(--border-color);
+            border-radius: 0.25rem;
+            background: var(--input-bg);
+            cursor: pointer;
+        }
+
+        .favorite-item .fav-actions .btn-del {
+            color: #e64340;
+        }
+
+        .drawer-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.3);
+            z-index: 999;
+            display: none;
+        }
+
+        .drawer-overlay.open {
+            display: block;
+        }
+
+        .empty-favorites {
+            text-align: center;
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            padding: 2rem 1rem;
+        }
+
+        .inline-map {
+            width: 100%;
+            height: 10rem;
+            border-radius: 0.375rem;
+            margin-top: 0.5rem;
+            border: 1px solid var(--border-color);
+        }
+
+        .btn {
+            padding: 0.5rem 1rem;
+            background: var(--input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 0.375rem;
+            color: var(--text-color);
+            cursor: pointer;
+            font-size: 0.875rem;
+            transition: all 0.2s;
+        }
+
+        .btn:hover {
+            background: var(--hover-color);
+        }
+
+        .btn-primary {
+            background: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        .btn-primary:hover {
+            background: var(--secondary-color);
+        }
+
+        /* 聊天区域 */
+        .chat-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 1rem 1.25rem;
+            display: flex;
+            flex-direction: column;
+            background: var(--chat-bg);
+        }
+
+        .message {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.625rem;
+            margin-bottom: 1rem;
+            max-width: 100%;
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message.user {
+            justify-content: flex-end;
+        }
+
+        .message.assistant {
+            justify-content: flex-start;
+        }
+
+        .avatar {
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: 50%;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 0.75rem;
+        }
+
+        .message.user .avatar {
+            background: var(--primary-color);
+            color: white;
+            order: 2;
+        }
+
+        .message.assistant .avatar {
+            background: #576b95;
+            color: white;
+        }
+
+        .message-wrapper {
+            display: flex;
+            flex-direction: column;
+            max-width: 70%;
+        }
+
+        .message.user .message-wrapper {
+            align-items: flex-end;
+            order: 1;
+        }
+
+        .message.assistant .message-wrapper {
+            align-items: flex-start;
+        }
+
+        .message-content {
+            padding: 0.625rem 0.875rem;
+            border-radius: 0.375rem;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            position: relative;
+        }
+
+        .message.user .message-content {
+            background: var(--user-bubble);
+            color: var(--text-color);
+            border-top-right-radius: 0.125rem;
+        }
+
+        .message.assistant .message-content {
+            background: var(--assistant-bubble);
+            color: var(--text-color);
+            border-top-left-radius: 0.125rem;
+            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06);
+        }
+
+        .message-content h3 {
+            margin-top: 0.5rem;
+            margin-bottom: 0.375rem;
+            font-size: 1rem;
+        }
+
+        .message-content ul, .message-content ol {
+            margin-left: 1.25rem;
+            margin-top: 0.375rem;
+        }
+
+        .message-content li {
+            margin: 0.2rem 0;
+        }
+
+        /* 欢迎页面 */
+        .welcome {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem;
+        }
+
+        .welcome h2 {
+            font-size: 2rem;
+            margin-bottom: 1rem;
+            color: var(--text-color);
+        }
+
+        .welcome p {
+            color: var(--text-secondary);
+            margin-bottom: 2rem;
+            text-align: center;
+            max-width: 32rem;
+        }
+
+        .examples {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+            gap: 1rem;
+            max-width: 48rem;
+            width: 100%;
+        }
+
+        .example-card {
+            background: var(--input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 0.5rem;
+            padding: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .example-card:hover {
+            background: var(--hover-color);
+            transform: translateY(-2px);
+        }
+
+        .example-card h4 {
+            font-size: 0.875rem;
+            margin-bottom: 0.5rem;
+            color: var(--text-color);
+        }
+
+        .example-card p {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+        }
+
+        /* 输入区域 */
+        .input-container {
+            padding: 0.75rem 1rem;
+            background: var(--header-bg);
+            border-top: 1px solid var(--border-color);
+        }
+
+        .input-wrapper {
+            max-width: 48rem;
+            margin: 0 auto;
+            position: relative;
+        }
+
+        .input-box {
+            display: flex;
+            gap: 0.75rem;
+            background: var(--input-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 0.75rem;
+            padding: 0.75rem 1rem;
+            align-items: center;
+        }
+
+        .input-box:focus-within {
+            border-color: var(--primary-color);
+        }
+
+        #messageInput {
+            flex: 1;
+            background: transparent;
+            border: none;
+            color: var(--text-color);
+            font-size: 1rem;
+            outline: none;
+            resize: none;
+            max-height: 12rem;
+            line-height: 1.5;
+        }
+
+        #messageInput::placeholder {
+            color: var(--text-secondary);
+        }
+
+        .send-btn {
+            background: var(--primary-color);
+            border: none;
+            border-radius: 0.5rem;
+            padding: 0.5rem 1rem;
+            color: white;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .send-btn:hover:not(:disabled) {
+            background: var(--secondary-color);
+        }
+
+        .send-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* 加载动画 */
+        .typing-indicator {
+            display: inline-flex;
+            gap: 0.25rem;
+            padding: 0.5rem 0;
+        }
+
+        .typing-indicator span {
+            width: 0.5rem;
+            height: 0.5rem;
+            background: var(--text-secondary);
+            border-radius: 50%;
+            animation: typing 1.4s infinite;
+        }
+
+        .typing-indicator span:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .typing-indicator span:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        @keyframes typing {
+            0%, 60%, 100% {
+                transform: translateY(0);
+            }
+            30% {
+                transform: translateY(-10px);
+            }
+        }
+
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 0.5rem;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--chat-bg);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 0.25rem;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #aaa;
+        }
+
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .header {
+                padding: 0.75rem;
+            }
+
+            .header h1 {
+                font-size: 1rem;
+            }
+
+            .map-panel {
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                width: 100%;
+                height: 45vh;
+                border-left: none;
+                border-top: 1px solid var(--border-color);
+                z-index: 500;
+            }
+
+            .favorites-drawer {
+                width: 100%;
+                right: -100%;
+            }
+
+            .chat-container {
+                padding: 0.75rem;
+            }
+
+            .message-wrapper {
+                max-width: 80%;
+            }
+
+            .input-container {
+                padding: 0.75rem;
+            }
+
+            .examples {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        /* 时间戳 */
+        .timestamp {
+            font-size: 0.6875rem;
+            color: var(--text-secondary);
+            margin-top: 0.25rem;
+            padding: 0 0.25rem;
+        }
+
+        /* 错误提示 */
+        .error {
+            background: #fff0f0;
+            color: #e64340;
+            padding: 0.625rem 0.875rem;
+            border-radius: 0.375rem;
+            border: 1px solid #fad0cf;
+        }
+
+        /* 流式状态提示 */
+        .status-message {
+            color: var(--text-secondary);
+            font-size: 0.875rem;
+            padding: 0.25rem 0;
+        }
+
+        .status-message .spinner {
+            display: inline-block;
+            width: 0.875rem;
+            height: 0.875rem;
+            border: 2px solid var(--border-color);
+            border-top-color: var(--primary-color);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin-right: 0.375rem;
+            vertical-align: middle;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 头部 -->
+        <div class="header">
+            <h1>🚗 智能出行助手</h1>
+            <div class="header-actions">
+                <select class="city-select" id="citySelect" onchange="changeCity(this.value)" title="切换城市">
+                </select>
+                <button class="btn" onclick="toggleFavorites()">⭐ 收藏</button>
+                <button class="btn" onclick="toggleMapPanel()">🗺️ 地图</button>
+                <button class="btn" onclick="clearChat()">清除</button>
+            </div>
+        </div>
+
+        <div class="main-layout">
+            <div class="chat-section">
+                <div class="chat-container" id="chatContainer">
+            <!-- 欢迎页面 -->
+            <div class="welcome" id="welcomeScreen">
+                <h2>智能出行助手</h2>
+                <p>我可以帮你规划出行路线、查询天气、提供交通建议。试试问我一些问题吧！</p>
+                <div class="examples">
+                    <div class="example-card" onclick="sendExample('从陆家嘴到迪士尼怎么走？')">
+                        <h4>🗺️ 路线规划</h4>
+                        <p>从陆家嘴到迪士尼怎么走？</p>
+                    </div>
+                    <div class="example-card" onclick="sendExample('浦东机场到虹桥火车站，哪种方式最快？')">
+                        <h4>⚡ 最优方案</h4>
+                        <p>浦东机场到虹桥火车站，哪种方式最快？</p>
+                    </div>
+                    <div class="example-card" onclick="sendExample('上海今天天气怎么样？适合出行吗？')">
+                        <h4>🌤️ 天气查询</h4>
+                        <p>上海今天天气怎么样？适合出行吗？</p>
+                    </div>
+                    <div class="example-card" onclick="sendExample('收藏从陆家嘴到迪士尼的路线')">
+                        <h4>⭐ 收藏路线</h4>
+                        <p>收藏从陆家嘴到迪士尼的路线</p>
+                    </div>
+                    <div class="example-card" onclick="sendExample('切换到北京，从天安门到颐和园怎么走？')">
+                        <h4>🏙️ 多城市</h4>
+                        <p>切换到北京，从天安门到颐和园怎么走？</p>
+                    </div>
+                </div>
+            </div>
+                </div>
+            </div>
+
+            <div class="map-panel" id="mapPanel">
+                <div class="map-header">
+                    <span>路线地图</span>
+                    <button onclick="toggleMapPanel()" title="关闭">×</button>
+                </div>
+                <div id="routeMap"></div>
+                <div class="map-info" id="mapInfo">查询路线后将在此显示地图</div>
+            </div>
+        </div>
+
+        <div class="drawer-overlay" id="drawerOverlay" onclick="toggleFavorites()"></div>
+        <div class="favorites-drawer" id="favoritesDrawer">
+            <div class="drawer-header">
+                <h3>⭐ 常用路线</h3>
+                <button class="btn" onclick="toggleFavorites()">×</button>
+            </div>
+            <div class="favorites-list" id="favoritesList"></div>
+        </div>
+
+        <!-- 输入区域 -->
+        <div class="input-container">
+            <div class="input-wrapper">
+                <div class="input-box">
+                    <textarea
+                        id="messageInput"
+                        rows="1"
+                        placeholder="输入你的出行需求..."
+                        onkeydown="handleKeyDown(event)"
+                        oninput="autoResize(this)"
+                    ></textarea>
+                    <button class="send-btn" id="sendBtn" onclick="sendMessage()">发送</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 天地图 API 将动态加载 -->
+    <script>
+        let isProcessing = false;
+        let appSettings = { city: '上海', cities: [], favorites: [], map_key: '', city_centers: {} };
+        let routeMap = null;
+        let routeLine = null;
+        let originMarker = null;
+        let destMarker = null;
+        let tiandituLoaded = false;
+
+        async function loadSettings() {
+            try {
+                const res = await fetch('/api/settings');
+                const data = await res.json();
+                if (data.success) {
+                    appSettings = data;
+                    initCitySelect();
+                    renderFavorites();
+
+                    if (!appSettings.map_key) {
+                        document.getElementById('mapInfo').textContent = '未配置天地图 API Key，请检查 .env 文件';
+                        return;
+                    }
+
+                    // 动态加载天地图 API
+                    if (appSettings.map_key && !tiandituLoaded) {
+                        loadTiandituAPI(appSettings.map_key);
+                    }
+                }
+            } catch (e) {
+                console.error('加载设置失败', e);
+                document.getElementById('mapInfo').textContent = '加载地图设置失败，请检查后端服务';
+            }
+        }
+
+        function loadTiandituAPI(apiKey) {
+            console.log('开始加载天地图 API...');
+            const script = document.createElement('script');
+            script.src = `https://api.tianditu.gov.cn/api?v=4.0&tk=${apiKey}`;
+            script.onload = function() {
+                console.log('天地图 API 加载成功');
+                tiandituLoaded = true;
+                // 自动初始化地图
+                setTimeout(initMap, 500);
+            };
+            script.onerror = function() {
+                console.error('天地图 API 加载失败');
+                document.getElementById('mapInfo').textContent = '天地图 API 加载失败，请检查 API Key 和网络';
+            };
+            document.head.appendChild(script);
+        }
+
+        function initCitySelect() {
+            const sel = document.getElementById('citySelect');
+            sel.innerHTML = appSettings.cities.map(c =>
+                `<option value="${c}" ${c === appSettings.city ? 'selected' : ''}>📍 ${c}</option>`
+            ).join('');
+        }
+
+        async function changeCity(city) {
+            try {
+                const res = await fetch('/api/city', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ city })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    appSettings.city = data.city;
+                    if (routeMap && data.center) {
+                        // 天地图 API: centerAndZoom
+                        routeMap.centerAndZoom(new T.LngLat(data.center.lng, data.center.lat), 12);
+                    }
+                }
+            } catch (e) {
+                alert('切换城市失败');
+            }
+        }
+
+        function toggleFavorites() {
+            const drawer = document.getElementById('favoritesDrawer');
+            const overlay = document.getElementById('drawerOverlay');
+            drawer.classList.toggle('open');
+            overlay.classList.toggle('open');
+            if (drawer.classList.contains('open')) renderFavorites();
+        }
+
+        function toggleMapPanel(forceShow) {
+            const panel = document.getElementById('mapPanel');
+            if (forceShow === true) {
+                panel.classList.add('visible');
+            } else if (forceShow === false) {
+                panel.classList.remove('visible');
+            } else {
+                panel.classList.toggle('visible');
+            }
+
+            if (panel.classList.contains('visible')) {
+                if (!routeMap && tiandituLoaded) {
+                    initMap();
+                }
+                setTimeout(() => {
+                    if (routeMap && typeof routeMap.setViewport === 'function' && window.__tiandituRouteViewport) {
+                        routeMap.setViewport(window.__tiandituRouteViewport);
+                    }
+                }, 300);
+            }
+        }
+
+        function initMap() {
+            if (routeMap) {
+                console.log('地图已初始化，跳过');
+                return;
+            }
+            if (typeof T === 'undefined') {
+                console.error('天地图 API 未加载，无法初始化地图');
+                document.getElementById('mapInfo').textContent = '地图加载中，请稍候...';
+                // 3秒后重试
+                setTimeout(initMap, 3000);
+                return;
+            }
+            console.log('创建天地图实例...');
+            const center = appSettings.city_centers[appSettings.city] || { lat: 31.23, lng: 121.47 };
+            console.log('地图中心:', center);
+
+            // 创建天地图实例
+            routeMap = new T.Map('routeMap');
+            routeMap.centerAndZoom(new T.LngLat(center.lng, center.lat), 12);
+
+            // 添加底图图层（重要！没有这个地图会显示为灰色）
+            const imageLayer = new T.TileLayer.TDT.Image();
+            routeMap.addLayer(imageLayer);
+
+            // 添加标注图层
+            const labelLayer = new T.TileLayer.TDT.ImageAnnotation();
+            routeMap.addLayer(labelLayer);
+
+            // 添加缩放控件
+            routeMap.addControl(new T.Control.Zoom());
+
+            console.log('天地图初始化成功');
+        }
+
+        function showRouteOnMap(mapData) {
+            console.log('showRouteOnMap 被调用，数据:', mapData);
+            if (!mapData || !mapData.origin || !mapData.destination) {
+                console.warn('地图数据不完整:', mapData);
+                return;
+            }
+            if (typeof T === 'undefined') {
+                console.error('天地图 API 未加载，无法显示地图');
+                return;
+            }
+            console.log('开始初始化地图...');
+            initMap();
+            toggleMapPanel(true);
+
+            const o = mapData.origin;
+            const d = mapData.destination;
+
+            // 清除之前的标记和线
+            if (originMarker) routeMap.removeOverLay(originMarker);
+            if (destMarker) routeMap.removeOverLay(destMarker);
+            if (routeLine) routeMap.removeOverLay(routeLine);
+
+            // 创建起点标记（绿色）
+            const originPoint = new T.LngLat(o.lng, o.lat);
+            originMarker = new T.Marker(originPoint, {
+                icon: new T.Icon({
+                    iconUrl: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzIiIGhlaWdodD0iNDIiIHZpZXdCb3g9IjAgMCAzMiA0MiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMTYgMEMxMC40OCAwIDYgNC40OCA2IDEwYzAgNy41IDEwIDE2IDEwIDE2czEwLTguNSAxMC0xNmMwLTUuNTItNC40OC0xMC0xMC0xMHoiIGZpbGw9IiMyMGM5OTciLz48Y2lyY2xlIGN4PSIxNiIgY3k9IjEwIiByPSI0IiBmaWxsPSJ3aGl0ZSIvPjwvc3ZnPg==',
+                    iconSize: new T.Point(32, 42),
+                    iconAnchor: new T.Point(16, 42)
+                })
+            });
+            routeMap.addOverLay(originMarker);
+
+            // 创建终点标记（红色）
+            const destPoint = new T.LngLat(d.lng, d.lat);
+            destMarker = new T.Marker(destPoint, {
+                icon: new T.Icon({
+                    iconUrl: 'data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMzIiIGhlaWdodD0iNDIiIHZpZXdCb3g9IjAgMCAzMiA0MiIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj48cGF0aCBkPSJNMTYgMEMxMC40OCAwIDYgNC40OCA2IDEwYzAgNy41IDEwIDE2IDEwIDE2czEwLTguNSAxMC0xNmMwLTUuNTItNC40OC0xMC0xMC0xMHoiIGZpbGw9IiNlNjQzNDAiLz48Y2lyY2xlIGN4PSIxNiIgY3k9IjEwIiByPSI0IiBmaWxsPSJ3aGl0ZSIvPjwvc3ZnPg==',
+                    iconSize: new T.Point(32, 42),
+                    iconAnchor: new T.Point(16, 42)
+                })
+            });
+            routeMap.addOverLay(destMarker);
+
+            // 添加标记提示
+            const originLabel = new T.Label({
+                text: `起点：${o.name}`,
+                position: originPoint,
+                offset: new T.Point(0, -45)
+            });
+            routeMap.addOverLay(originLabel);
+
+            const destLabel = new T.Label({
+                text: `终点：${d.name}`,
+                position: destPoint,
+                offset: new T.Point(0, -45)
+            });
+            routeMap.addOverLay(destLabel);
+
+            // 绘制路线
+            let points = [];
+
+            // 检查是否有真实路径数据（来自天地图 API）
+            if (mapData.path && Array.isArray(mapData.path) && mapData.path.length > 0) {
+                console.log('使用天地图真实路径，共', mapData.path.length, '个点');
+                // 使用天地图返回的真实路径
+                points = mapData.path.map(coord => {
+                    const [lng, lat] = coord.split(',').map(Number);
+                    return new T.LngLat(lng, lat);
+                });
+
+                // 绘制真实路径（实线）
+                routeLine = new T.Polyline(points, {
+                    color: '#07c160',
+                    weight: 5,
+                    opacity: 0.8,
+                    lineStyle: 'solid'
+                });
+            } else {
+                console.log('使用简化路径（直线）');
+                // 如果没有真实路径，画直线（虚线表示估算）
+                points = [originPoint, destPoint];
+                routeLine = new T.Polyline(points, {
+                    color: '#07c160',
+                    weight: 4,
+                    opacity: 0.6,
+                    lineStyle: 'dashed'
+                });
+            }
+
+            routeMap.addOverLay(routeLine);
+
+            // 调整视野以包含所有点
+            const viewportPoints = points.length > 0 ? points : [originPoint, destPoint];
+            window.__tiandituRouteViewport = viewportPoints;
+            routeMap.setViewport(viewportPoints);
+            setTimeout(() => {
+                if (routeMap && typeof routeMap.setViewport === 'function') {
+                    routeMap.setViewport(viewportPoints);
+                }
+            }, 300);
+
+            const routeType = mapData.path && mapData.path.length > 0 ? '真实路线' : '估算路线';
+            document.getElementById('mapInfo').textContent =
+                `${mapData.city || appSettings.city}：${o.name} → ${d.name} (${routeType})`;
+
+            console.log('地图标记和路线已添加');
+        }
+
+        async function renderFavorites() {
+            try {
+                const res = await fetch('/api/favorites');
+                const data = await res.json();
+                if (data.success) {
+                    appSettings.favorites = data.favorites;
+                }
+            } catch (e) { /* ignore */ }
+
+            const list = document.getElementById('favoritesList');
+            if (!appSettings.favorites.length) {
+                list.innerHTML = '<div class="empty-favorites">暂无收藏路线<br><small>查询路线后可说「收藏这条路线」</small></div>';
+                return;
+            }
+
+            list.innerHTML = appSettings.favorites.map(f => `
+                <div class="favorite-item">
+                    <div class="fav-name">${f.name}</div>
+                    <div class="fav-route">📍 ${f.city} · ${f.origin} → ${f.destination}</div>
+                    <div class="fav-actions">
+                        <button onclick="queryFavorite('${f.id}')">查询</button>
+                        <button class="btn-del" onclick="deleteFavorite('${f.id}', event)">删除</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function queryFavorite(id) {
+            const fav = appSettings.favorites.find(f => f.id === id);
+            if (!fav) return;
+            toggleFavorites();
+            document.getElementById('citySelect').value = fav.city;
+            changeCity(fav.city);
+            sendExample(`帮我查从${fav.origin}到${fav.destination}的路线`);
+        }
+
+        async function deleteFavorite(id, event) {
+            event.stopPropagation();
+            if (!confirm('确定删除这条收藏？')) return;
+            try {
+                const res = await fetch(`/api/favorites/${id}`, { method: 'DELETE' });
+                const data = await res.json();
+                if (data.success) renderFavorites();
+            } catch (e) {
+                alert('删除失败');
+            }
+        }
+
+        async function saveCurrentRoute() {
+            try {
+                const res = await fetch('/api/favorites', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ city: appSettings.city })
+                });
+                const data = await res.json();
+                if (data.success) {
+                    renderFavorites();
+                    alert('已收藏：' + data.favorite.name);
+                } else {
+                    alert(data.error || '收藏失败，请先查询一条路线');
+                }
+            } catch (e) {
+                alert('收藏失败');
+            }
+        }
+
+        // 自动调整输入框高度
+        function autoResize(textarea) {
+            textarea.style.height = 'auto';
+            textarea.style.height = textarea.scrollHeight + 'px';
+        }
+
+        // 处理键盘事件
+        function handleKeyDown(event) {
+            if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                sendMessage();
+            }
+        }
+
+        // 发送示例问题
+        function sendExample(text) {
+            document.getElementById('messageInput').value = text;
+            sendMessage();
+        }
+
+        // 发送消息
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const message = input.value.trim();
+
+            if (!message || isProcessing) return;
+
+            const welcomeScreen = document.getElementById('welcomeScreen');
+            if (welcomeScreen) {
+                welcomeScreen.style.display = 'none';
+            }
+
+            addMessage('user', message);
+
+            input.value = '';
+            input.style.height = 'auto';
+
+            isProcessing = true;
+            updateSendButton();
+
+            const assistantMsg = createAssistantMessage();
+            const contentDiv = assistantMsg.querySelector('.message-content');
+            let fullText = '';
+
+            try {
+                const response = await fetch('/api/chat', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        message,
+                        city: document.getElementById('citySelect').value
+                    })
+                });
+
+                if (!response.ok) {
+                    throw new Error('请求失败');
+                }
+
+                const reader = response.body.getReader();
+                const decoder = new TextDecoder();
+                let buffer = '';
+
+                while (true) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+
+                    buffer += decoder.decode(value, { stream: true });
+                    const lines = buffer.split('\n');
+                    buffer = lines.pop();
+
+                    for (const line of lines) {
+                        if (!line.startsWith('data: ')) continue;
+                        const data = JSON.parse(line.slice(6));
+                        fullText = handleStreamData(data, contentDiv, fullText);
+                    }
+                }
+
+            } catch (error) {
+                contentDiv.innerHTML = `<div class="error">❌ 网络错误: ${error.message}</div>`;
+            }
+
+            isProcessing = false;
+            updateSendButton();
+            scrollToBottom();
+        }
+
+        // 创建 AI 消息容器（用于流式输出）
+        function createAssistantMessage() {
+            const container = document.getElementById('chatContainer');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = 'message assistant';
+
+            const avatarDiv = document.createElement('div');
+            avatarDiv.className = 'avatar assistant';
+            avatarDiv.textContent = 'AI';
+
+            const wrapperDiv = document.createElement('div');
+            wrapperDiv.className = 'message-wrapper';
+
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'message-content';
+
+            const timestamp = document.createElement('div');
+            timestamp.className = 'timestamp';
+            timestamp.textContent = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+
+            wrapperDiv.appendChild(contentDiv);
+            wrapperDiv.appendChild(timestamp);
+            messageDiv.appendChild(avatarDiv);
+            messageDiv.appendChild(wrapperDiv);
+            container.appendChild(messageDiv);
+            scrollToBottom();
+
+            return messageDiv;
+        }
+
+        // 处理流式数据
+        function handleStreamData(data, contentDiv, fullText) {
+            switch (data.type) {
+                case 'start':
+                    break;
+
+                case 'status':
+                    contentDiv.innerHTML = `<div class="status-message"><span class="spinner"></span>${data.content}</div>`;
+                    scrollToBottom();
+                    break;
+
+                case 'content':
+                    contentDiv.querySelector('.status-message')?.remove();
+                    fullText += data.content;
+                    contentDiv.textContent = fullText;
+                    scrollToBottom();
+                    break;
+
+                case 'map':
+                    console.log('收到地图数据:', data.data);
+                    showRouteOnMap(data.data);
+                    break;
+
+                case 'city':
+                    if (data.city) {
+                        appSettings.city = data.city;
+                        const sel = document.getElementById('citySelect');
+                        if (sel) sel.value = data.city;
+                        if (routeMap && typeof T !== 'undefined') {
+                            const c = appSettings.city_centers[data.city];
+                            if (c) routeMap.centerAndZoom(new T.LngLat(c.lng, c.lat), 12);
+                        }
+                    }
+                    break;
+
+                case 'done':
+                    break;
+
+                case 'error':
+                    contentDiv.innerHTML = `<div class="error">❌ ${data.content}</div>`;
+                    break;
+            }
+            return fullText;
+        }
+
+        // 滚动到底部
+        function scrollToBottom() {
+            const container = document.getElementById('chatContainer');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        // 添加消息
+        function addMessage(role, content, isLoading = false) {
+            const container = document.getElementById('chatContainer');
+            const messageId = 'msg-' + Date.now();
+
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${role}`;
+            messageDiv.id = messageId;
+
+            const avatarDiv = document.createElement('div');
+            avatarDiv.className = `avatar ${role}`;
+            avatarDiv.textContent = role === 'user' ? '我' : 'AI';
+
+            const wrapperDiv = document.createElement('div');
+            wrapperDiv.className = 'message-wrapper';
+
+            const contentDiv = document.createElement('div');
+            contentDiv.className = 'message-content';
+            contentDiv.innerHTML = content;
+
+            wrapperDiv.appendChild(contentDiv);
+
+            if (!isLoading) {
+                const timestamp = document.createElement('div');
+                timestamp.className = 'timestamp';
+                timestamp.textContent = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+                wrapperDiv.appendChild(timestamp);
+            }
+
+            messageDiv.appendChild(avatarDiv);
+            messageDiv.appendChild(wrapperDiv);
+
+            container.appendChild(messageDiv);
+            container.scrollTop = container.scrollHeight;
+
+            return messageId;
+        }
+
+        // 更新发送按钮状态
+        function updateSendButton() {
+            const btn = document.getElementById('sendBtn');
+            btn.disabled = isProcessing;
+            btn.textContent = isProcessing ? '发送中...' : '发送';
+        }
+
+        // 清除对话
+        async function clearChat() {
+            if (!confirm('确定要清除所有对话记录吗？')) return;
+
+            try {
+                const response = await fetch('/api/clear', {
+                    method: 'POST'
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    // 清空聊天容器
+                    const container = document.getElementById('chatContainer');
+                    container.innerHTML = `
+                        <div class="welcome" id="welcomeScreen">
+                            <h2>智能出行助手</h2>
+                            <p>对话已清除，开始新的对话吧！</p>
+                        </div>
+                    `;
+                }
+
+            } catch (error) {
+                alert('清除失败: ' + error.message);
+            }
+        }
+
+        // 页面加载完成
+        document.addEventListener('DOMContentLoaded', function() {
+            loadSettings();
+            document.getElementById('messageInput').focus();
+        });
+    </script>
+</body>
+</html>

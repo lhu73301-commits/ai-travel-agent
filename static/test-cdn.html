@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CDN 连接测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        .test-item {
+            padding: 10px;
+            margin: 10px 0;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .pending { background-color: #fff3cd; border-color: #ffeaa7; }
+    </style>
+</head>
+<body>
+    <h1>🔍 CDN 连接测试</h1>
+    <p>测试各个 CDN 源是否可访问...</p>
+
+    <div id="results"></div>
+
+    <script>
+        const cdnTests = [
+            {
+                name: 'BootCDN (国内)',
+                js: 'https://cdn.bootcdn.net/ajax/libs/leaflet/1.9.4/leaflet.min.js',
+                css: 'https://cdn.bootcdn.net/ajax/libs/leaflet/1.9.4/leaflet.min.css'
+            },
+            {
+                name: 'unpkg.com (国际)',
+                js: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+                css: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'
+            },
+            {
+                name: 'jsDelivr (国际)',
+                js: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js',
+                css: 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css'
+            }
+        ];
+
+        const resultsDiv = document.getElementById('results');
+
+        function testCDN(cdn) {
+            const div = document.createElement('div');
+            div.className = 'test-item pending';
+            div.innerHTML = `
+                <h3>${cdn.name}</h3>
+                <p>JavaScript: 测试中...</p>
+                <p>CSS: 测试中...</p>
+            `;
+            resultsDiv.appendChild(div);
+
+            let jsSuccess = false;
+            let cssSuccess = false;
+
+            // Test JS
+            const script = document.createElement('script');
+            script.src = cdn.js;
+            script.onload = function() {
+                jsSuccess = true;
+                updateResult();
+            };
+            script.onerror = function() {
+                jsSuccess = false;
+                updateResult();
+            };
+            document.head.appendChild(script);
+
+            // Test CSS
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = cdn.css;
+            link.onload = function() {
+                cssSuccess = true;
+                updateResult();
+            };
+            link.onerror = function() {
+                cssSuccess = false;
+                updateResult();
+            };
+            document.head.appendChild(link);
+
+            function updateResult() {
+                setTimeout(() => {
+                    const allDone = jsSuccess !== null && cssSuccess !== null;
+                    if (allDone) {
+                        const success = jsSuccess && cssSuccess;
+                        div.className = success ? 'test-item success' : 'test-item error';
+                        div.innerHTML = `
+                            <h3>${cdn.name}</h3>
+                            <p>JavaScript: ${jsSuccess ? '✅ 成功' : '❌ 失败'}</p>
+                            <p>CSS: ${cssSuccess ? '✅ 成功' : '❌ 失败'}</p>
+                            <p><strong>${success ? '✅ 可以使用此 CDN' : '❌ 此 CDN 不可用'}</strong></p>
+                        `;
+                    }
+                }, 100);
+            }
+        }
+
+        // Test all CDNs
+        cdnTests.forEach((cdn, index) => {
+            setTimeout(() => testCDN(cdn), index * 1000);
+        });
+    </script>
+</body>
+</html>
